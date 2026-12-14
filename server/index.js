@@ -316,14 +316,62 @@ app.post('/api/services/:id/:action', checkAuth, async (req, res) => {
     return res.status(400).json({ error: 'Acción no permitida' });
   }
 
+  // VideosFiara runs as a Python batch process, not a systemd unit
+  if (id === 'videos-fiara') {
+    if (action === 'stop') {
+      if (activeRenderProc) {
+        activeRenderProc.kill('SIGTERM');
+        activeRenderProc = null;
+        videosFiaraState.isRendering = false;
+        pushFiaraLog('[batch] Detenido desde Servicios');
+      }
+      return res.json({ ok: true, message: 'VideosFiara detenido' });
+    }
+    try {
+      const files = await fs.readdir(VIDEOS_FIARA_DIR);
+      const candidates = ['fabrica_nocturna.py', 'fabrica.py', 'generar.py', 'main.py', 'run.py'];
+      const script =
+        process.env.VIDEOS_FIARA_SCRIPT ||
+        candidates.find((c) => files.includes(c)) ||
+        files.find((f) => f.endsWith('.py'));
+      if (!script) {
+        return res.status(404).json({ error: `No se encontró script .py en ${VIDEOS_FIARA_DIR}` });
+      }
+      if (!activeRenderProc) {
+        const pythonBin = path.join(VIDEOS_FIARA_DIR, '.venv', 'bin', 'python');
+        videosFiaraState.isRendering = true;
+        videosFiaraState.batchTarget = 1;
+        videosFiaraState.batchCompleted = 0;
+        const proc = spawn(pythonBin, [script, '1'], {
+          cwd: VIDEOS_FIARA_DIR,
+          env: { ...process.env, PYTHONUNBUFFERED: '1' },
+        });
+        activeRenderProc = proc;
+        proc.stdout.on('data', (c) => String(c).split('\n').forEach(pushFiaraLog));
+        proc.stderr.on('data', (c) => String(c).split('\n').forEach(pushFiaraLog));
+        proc.on('close', () => {
+          activeRenderProc = null;
+          videosFiaraState.isRendering = false;
+        });
+      }
+      return res.json({ ok: true, message: 'VideosFiara iniciado (lote de 1)' });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+
   try {
-    await execAsync(`sudo systemctl ${action} ${target.unit}`, { timeout: 15000 });
+    await execAsync(`sudo -n systemctl ${action} ${target.unit}`, { timeout: 15000 });
     res.json({ ok: true, message: `${target.name}: ${action} ejecutado` });
   } catch (err) {
-    res.status(500).json({
-      ok: false,
-      error: err.message || 'No se pudo ejecutar systemctl (revisa permisos sudo)',
-    });
+    const msg = String(err.message || '');
+    if (msg.includes('password is required') || msg.includes('terminal is required')) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Falta permiso sudo NOPASSWD para systemctl en Ubuntu',
+      });
+    }
+    res.status(500).json({ ok: false, error: msg || 'Error al ejecutar systemctl' });
   }
 });
 
