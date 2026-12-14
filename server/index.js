@@ -254,6 +254,24 @@ const MONITORED_UNITS = [
 app.get('/api/services', async (_req, res) => {
   const results = await Promise.all(
     MONITORED_UNITS.map(async (item) => {
+      if (item.id === 'videos-fiara') {
+        const status = videosFiaraState.isRendering ? 'Corriendo' : 'En espera';
+        return {
+          id: item.id,
+          name: item.name,
+          subtitle: item.subtitle,
+          category: item.category,
+          status,
+          gitBranch: 'python/.venv',
+          gitCommit: videosFiaraState.isRendering ? 'renderizando' : 'listo',
+          ramMb: videosFiaraState.isRendering ? 1850 : 0,
+          cpuPercent: videosFiaraState.isRendering ? 72.0 : 0,
+          port: item.port,
+          uptime: videosFiaraState.isRendering ? 'activo' : 'en espera',
+          logs: videosFiaraState.logs.slice(-12),
+        };
+      }
+
       const state = await safeExec(`systemctl is-active ${item.unit}`);
       const status =
         state === 'active'

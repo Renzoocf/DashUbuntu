@@ -154,42 +154,42 @@ export const ServicesGrid: React.FC<ServicesGridProps> = ({
                 </div>
               </div>
 
-              {/* Action Buttons (44px touch targets on iPhone 13) */}
-              <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-white/[0.05]">
+              {/* Action Buttons (44px touch targets, zero truncation) */}
+              <div className="grid grid-cols-[1.25fr_auto_1fr_1fr] gap-1.5 pt-2 border-t border-white/[0.05]">
                 {!isRunning ? (
                   <button
                     type="button"
                     onClick={() => onAction(svc.id, 'start')}
-                    className="col-span-1 inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-2 text-xs font-medium text-emerald-200/90 hover:bg-emerald-400/15 active:scale-95 transition"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-2.5 text-xs font-medium text-emerald-200/90 hover:bg-emerald-400/15 active:scale-95 transition whitespace-nowrap"
                   >
                     <Play className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Iniciar</span>
+                    <span>Iniciar</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onAction(svc.id, 'stop')}
-                    className="col-span-1 inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-rose-400/20 bg-rose-400/10 px-2 text-xs font-medium text-rose-200/90 hover:bg-rose-400/15 active:scale-95 transition"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-rose-400/20 bg-rose-400/10 px-2.5 text-xs font-medium text-rose-200/90 hover:bg-rose-400/15 active:scale-95 transition whitespace-nowrap"
                   >
                     <Square className="h-3 w-3 shrink-0" />
-                    <span className="truncate">Detener</span>
+                    <span>Detener</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => onAction(svc.id, 'restart')}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition"
+                  className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2.5 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition"
                   title="Reiniciar"
+                  aria-label="Reiniciar"
                 >
                   <RotateCw className="h-3.5 w-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Reiniciar</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onAction(svc.id, 'pull')}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition whitespace-nowrap"
                   title="Git Pull"
                 >
                   <GitPullRequest className="h-3.5 w-3.5 shrink-0 text-sky-300/80" />
@@ -199,7 +199,7 @@ export const ServicesGrid: React.FC<ServicesGridProps> = ({
                 <button
                   type="button"
                   onClick={() => onViewLogs(svc)}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/[0.07] bg-zinc-900/80 px-2 text-xs text-zinc-300 hover:bg-zinc-800 active:scale-95 transition whitespace-nowrap"
                   title="Ver Logs"
                 >
                   <ScrollText className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
