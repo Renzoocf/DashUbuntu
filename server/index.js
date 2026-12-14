@@ -307,6 +307,53 @@ app.get('/api/services', async (_req, res) => {
   res.json({ services: results });
 });
 
+async function startVideosFiaraBatch(count) {
+  if (activeRenderProc) {
+    return { status: 409, body: { error: 'Ya hay un lote renderizándose' } };
+  }
+
+  const defaultScript = path.join('scripts', 'fabrica_nocturna.py');
+  const scriptRel = process.env.VIDEOS_FIARA_SCRIPT || defaultScript;
+  const scriptFull = path.resolve(VIDEOS_FIARA_DIR, scriptRel);
+
+  try {
+    await fs.access(scriptFull);
+  } catch {
+    return {
+      status: 404,
+      body: { error: `No se encontró el script: ${scriptFull}` },
+    };
+  }
+
+  const pythonBin = path.join(VIDEOS_FIARA_DIR, '.venv', 'bin', 'python');
+  videosFiaraState.isRendering = true;
+  videosFiaraState.batchTarget = count;
+  videosFiaraState.batchCompleted = 0;
+  videosFiaraState.currentFrame = 0;
+  videosFiaraState.totalFrames = 100;
+  pushFiaraLog(`[batch] Ejecutando ${scriptRel} para ${count} episodio(s)...`);
+
+  const proc = spawn(pythonBin, [scriptFull, String(count)], {
+    cwd: VIDEOS_FIARA_DIR,
+    env: { ...process.env, PYTHONUNBUFFERED: '1' },
+  });
+  activeRenderProc = proc;
+
+  proc.stdout.on('data', (chunk) => {
+    String(chunk).split('\n').forEach(pushFiaraLog);
+  });
+  proc.stderr.on('data', (chunk) => {
+    String(chunk).split('\n').forEach(pushFiaraLog);
+  });
+  proc.on('close', (code) => {
+    activeRenderProc = null;
+    videosFiaraState.isRendering = false;
+    pushFiaraLog(`[batch] Proceso finalizado (código ${code})`);
+  });
+
+  return { status: 200, body: { ok: true, script: scriptRel, count } };
+}
+
 app.post('/api/services/:id/:action', checkAuth, async (req, res) => {
   const { id, action } = req.params;
   const target = MONITORED_UNITS.find((u) => u.id === id);
@@ -327,37 +374,8 @@ app.post('/api/services/:id/:action', checkAuth, async (req, res) => {
       }
       return res.json({ ok: true, message: 'VideosFiara detenido' });
     }
-    try {
-      const files = await fs.readdir(VIDEOS_FIARA_DIR);
-      const candidates = ['fabrica_nocturna.py', 'fabrica.py', 'generar.py', 'main.py', 'run.py'];
-      const script =
-        process.env.VIDEOS_FIARA_SCRIPT ||
-        candidates.find((c) => files.includes(c)) ||
-        files.find((f) => f.endsWith('.py'));
-      if (!script) {
-        return res.status(404).json({ error: `No se encontró script .py en ${VIDEOS_FIARA_DIR}` });
-      }
-      if (!activeRenderProc) {
-        const pythonBin = path.join(VIDEOS_FIARA_DIR, '.venv', 'bin', 'python');
-        videosFiaraState.isRendering = true;
-        videosFiaraState.batchTarget = 1;
-        videosFiaraState.batchCompleted = 0;
-        const proc = spawn(pythonBin, [script, '1'], {
-          cwd: VIDEOS_FIARA_DIR,
-          env: { ...process.env, PYTHONUNBUFFERED: '1' },
-        });
-        activeRenderProc = proc;
-        proc.stdout.on('data', (c) => String(c).split('\n').forEach(pushFiaraLog));
-        proc.stderr.on('data', (c) => String(c).split('\n').forEach(pushFiaraLog));
-        proc.on('close', () => {
-          activeRenderProc = null;
-          videosFiaraState.isRendering = false;
-        });
-      }
-      return res.json({ ok: true, message: 'VideosFiara iniciado (lote de 1)' });
-    } catch (err) {
-      return res.status(500).json({ ok: false, error: err.message });
-    }
+    const result = await startVideosFiaraBatch(1);
+    return res.status(result.status).json(result.body);
   }
 
   try {
@@ -626,63 +644,9 @@ app.get('/api/videosfiara', async (_req, res) => {
 });
 
 app.post('/api/videosfiara/batch', checkAuth, async (req, res) => {
-  if (activeRenderProc) {
-    return res.status(409).json({ error: 'Ya hay un lote renderizándose' });
-  }
   const count = Number(req.body?.count || 1);
-
-  try {
-    // Auto-detect main python batch script in VIDEOS_FIARA_DIR
-    const files = await fs.readdir(VIDEOS_FIARA_DIR);
-    const candidates = [
-      'fabrica_nocturna.py',
-      'fabrica.py',
-      'generar.py',
-      'main.py',
-      'run.py',
-    ];
-    const script =
-      process.env.VIDEOS_FIARA_SCRIPT ||
-      candidates.find((c) => files.includes(c)) ||
-      files.find((f) => f.endsWith('.py'));
-
-    if (!script) {
-      return res.status(404).json({
-        error: `No se encontró script .py en ${VIDEOS_FIARA_DIR}`,
-      });
-    }
-
-    const pythonBin = path.join(VIDEOS_FIARA_DIR, '.venv', 'bin', 'python');
-    videosFiaraState.isRendering = true;
-    videosFiaraState.batchTarget = count;
-    videosFiaraState.batchCompleted = 0;
-    videosFiaraState.currentFrame = 0;
-    videosFiaraState.totalFrames = 100;
-    pushFiaraLog(`[batch] Ejecutando ${script} para ${count} episodio(s)...`);
-
-    const proc = spawn(pythonBin, [script, String(count)], {
-      cwd: VIDEOS_FIARA_DIR,
-      env: { ...process.env, PYTHONUNBUFFERED: '1' },
-    });
-    activeRenderProc = proc;
-
-    proc.stdout.on('data', (chunk) => {
-      String(chunk).split('\n').forEach(pushFiaraLog);
-    });
-    proc.stderr.on('data', (chunk) => {
-      String(chunk).split('\n').forEach(pushFiaraLog);
-    });
-    proc.on('close', (code) => {
-      activeRenderProc = null;
-      videosFiaraState.isRendering = false;
-      pushFiaraLog(`[batch] Proceso finalizado (código ${code})`);
-    });
-
-    res.json({ ok: true, script, count });
-  } catch (err) {
-    videosFiaraState.isRendering = false;
-    res.status(500).json({ error: err.message });
-  }
+  const result = await startVideosFiaraBatch(count);
+  res.status(result.status).json(result.body);
 });
 
 app.post('/api/videosfiara/stop', checkAuth, (_req, res) => {
