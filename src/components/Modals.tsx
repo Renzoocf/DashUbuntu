@@ -191,7 +191,18 @@ export const ServiceLogsModal: React.FC<ServiceLogsModalProps> = ({
   service,
   onClose,
 }) => {
+  const [copied, setCopied] = useState(false);
+
   if (!service) return null;
+
+  const handleCopyLogs = () => {
+    const text = service.logs.join('\n');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
 
   return (
     <div
@@ -232,11 +243,28 @@ export const ServiceLogsModal: React.FC<ServiceLogsModalProps> = ({
           ))}
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={handleCopyLogs}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 active:scale-95 transition"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                Copiado
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copiar logs
+              </>
+            )}
+          </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-white/10 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition"
+            className="min-h-[40px] rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-white transition"
           >
             Cerrar
           </button>

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Clapperboard,
+  Copy,
   Download,
   Eye,
   Film,
@@ -33,7 +35,16 @@ export const VideosFiaraPanel: React.FC<VideosFiaraPanelProps> = ({
   onDownloadEpisode,
 }) => {
   const [batchSize, setBatchSize] = useState<1 | 3 | 5 | 10>(3);
+  const [logsCopied, setLogsCopied] = useState(false);
   const terminalRef = useRef<HTMLDivElement | null>(null);
+
+  const handleCopyRenderLogs = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(renderLogs.join('\n')).catch(() => {});
+    }
+    setLogsCopied(true);
+    window.setTimeout(() => setLogsCopied(false), 1800);
+  };
 
   const progressPct = Math.min(
     100,
@@ -180,6 +191,23 @@ export const VideosFiaraPanel: React.FC<VideosFiaraPanelProps> = ({
                 <Terminal className="h-3.5 w-3.5 text-emerald-300/75" />
                 <span>Logs en vivo</span>
               </div>
+              <button
+                type="button"
+                onClick={handleCopyRenderLogs}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-zinc-900 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800 active:scale-95 transition"
+              >
+                {logsCopied ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-300" />
+                    Copiado
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    Copiar
+                  </>
+                )}
+              </button>
             </div>
 
             <div
