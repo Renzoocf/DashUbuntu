@@ -333,7 +333,7 @@ async function startVideosFiaraBatch(count) {
   videosFiaraState.totalFrames = 100;
   pushFiaraLog(`[batch] Ejecutando ${scriptRel} para ${count} episodio(s)...`);
 
-  const proc = spawn(pythonBin, [scriptFull, String(count)], {
+  const proc = spawn(pythonBin, [scriptFull, '--cantidad', String(count)], {
     cwd: VIDEOS_FIARA_DIR,
     env: { ...process.env, PYTHONUNBUFFERED: '1' },
   });
