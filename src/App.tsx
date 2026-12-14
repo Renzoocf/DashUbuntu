@@ -99,6 +99,7 @@ export function App() {
     systemLogs,
     toasts,
     isLive,
+    backendConnected,
     lastTickAt,
     pulseTick,
     setIsLive,
@@ -174,9 +175,12 @@ export function App() {
 
     setChatMessages((prev) => [...prev, userMsg]);
 
-    if (backendUrl) {
+    const effectiveBackend =
+      backendUrl || (backendConnected ? window.location.origin : '');
+
+    if (effectiveBackend) {
       try {
-        const res = await fetch(`${backendUrl.replace(/\/$/, '')}/api/chat`, {
+        const res = await fetch(`${effectiveBackend.replace(/\/$/, '')}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, autonomousMode }),
@@ -281,7 +285,38 @@ export function App() {
     }, 320);
   };
 
-  const handleApproveCommand = (messageId: string) => {
+  const handleApproveCommand = async (messageId: string) => {
+    const msg = chatMessages.find((m) => m.id === messageId);
+    if (!msg?.proposedCommand) return;
+
+    if (backendConnected) {
+      try {
+        const res = await fetch('/api/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command: msg.proposedCommand.command }),
+        });
+        const data = await res.json();
+        setChatMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId && m.proposedCommand
+              ? {
+                  ...m,
+                  proposedCommand: {
+                    ...m.proposedCommand,
+                    status: 'executed',
+                    output: data.output || data.error || 'Ejecutado.',
+                  },
+                }
+              : m
+          )
+        );
+        return;
+      } catch {
+        pushToast('Error al ejecutar', 'No se pudo conectar con /api/execute', 'error');
+      }
+    }
+
     setChatMessages((prev) =>
       prev.map((m) => {
         if (m.id !== messageId || !m.proposedCommand) return m;
@@ -455,14 +490,36 @@ export function App() {
             <FileExplorer
               folders={INITIAL_FOLDERS}
               files={INITIAL_FILES}
-              onPreviewFile={setPreviewFile}
-              onDownloadFile={(file) =>
-                pushToast(
-                  `Descargando ${file.name}`,
-                  `${file.sizeLabel} · transferencia simulada desde ${file.path}`,
-                  'success'
-                )
-              }
+              backendConnected={backendConnected}
+              onPreviewFile={async (file) => {
+                if (backendConnected) {
+                  try {
+                    const res = await fetch(
+                      `/api/files/preview?path=${encodeURIComponent(file.path)}`
+                    );
+                    const data = await res.json();
+                    setPreviewFile({ ...file, previewContent: data.preview });
+                    return;
+                  } catch {
+                    // fallback
+                  }
+                }
+                setPreviewFile(file);
+              }}
+              onDownloadFile={(file) => {
+                if (backendConnected) {
+                  window.open(
+                    `/api/files/download?path=${encodeURIComponent(file.path)}`,
+                    '_blank'
+                  );
+                } else {
+                  pushToast(
+                    `Descargando ${file.name}`,
+                    `${file.sizeLabel} · transferencia simulada desde ${file.path}`,
+                    'success'
+                  );
+                }
+              }}
               onSimulateUpload={(folderName) =>
                 pushToast(
                   'Subida simulada',

@@ -53,6 +53,7 @@ export function useHomelabSimulation() {
   const [systemLogs, setSystemLogs] = useState<SystemLogEntry[]>(INITIAL_SYSTEM_LOGS);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isLive, setIsLive] = useState<boolean>(true);
+  const [backendConnected, setBackendConnected] = useState<boolean>(false);
   const [lastTickAt, setLastTickAt] = useState<string>(formatNowTime());
   const [pulseTick, setPulseTick] = useState<number>(0);
 
@@ -85,10 +86,74 @@ export function useHomelabSimulation() {
     []
   );
 
+  // Detect real Ubuntu backend on same origin (/api/health)
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.status === 'ok') {
+          setBackendConnected(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!isLive) return;
 
+    const fetchRealData = async () => {
+      try {
+        const [metricsRes, servicesRes, logsRes] = await Promise.all([
+          fetch('/api/metrics'),
+          fetch('/api/services'),
+          fetch('/api/logs'),
+        ]);
+        const nowTime = formatNowTime();
+        setLastTickAt(nowTime);
+        setPulseTick((t) => t + 1);
+
+        if (metricsRes.ok) {
+          const m = await metricsRes.json();
+          if (m.serverInfo) setServerInfo(m.serverInfo);
+          if (m.hardware) {
+            setHardware((prev) => ({
+              ...m.hardware,
+              cpu: {
+                ...m.hardware.cpu,
+                history: [
+                  ...prev.cpu.history.slice(1),
+                  { time: nowTime, value: Math.round(m.hardware.cpu.usagePercent) },
+                ],
+              },
+            }));
+          }
+        }
+        if (servicesRes.ok) {
+          const s = await servicesRes.json();
+          if (Array.isArray(s.services)) setServices(s.services);
+        }
+        if (logsRes.ok) {
+          const l = await logsRes.json();
+          if (Array.isArray(l.logs) && l.logs.length > 0) setSystemLogs(l.logs);
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    };
+
+    if (backendConnected) {
+      fetchRealData();
+    }
+
     const interval = window.setInterval(() => {
+      if (backendConnected) {
+        fetchRealData();
+        return;
+      }
       const nowTime = formatNowTime();
       setLastTickAt(nowTime);
       setPulseTick((t) => t + 1);
@@ -243,7 +308,7 @@ export function useHomelabSimulation() {
     }, 3000);
 
     return () => window.clearInterval(interval);
-  }, [isLive, appendSystemLog, pushToast]);
+  }, [isLive, backendConnected, appendSystemLog, pushToast]);
 
   const handleServiceAction = useCallback(
     (
@@ -252,6 +317,22 @@ export function useHomelabSimulation() {
     ) => {
       const target = services.find((s) => s.id === serviceId);
       if (!target) return;
+
+      if (backendConnected && action !== 'pull') {
+        fetch(`/api/services/${serviceId}/${action}`, { method: 'POST' })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.ok) {
+              pushToast(target.name, data.message || `Acción ${action} ejecutada`, 'success');
+            } else {
+              pushToast(target.name, data.error || 'Error al ejecutar acción', 'error');
+            }
+          })
+          .catch(() => {
+            pushToast(target.name, 'No se pudo contactar con el servidor', 'error');
+          });
+        return;
+      }
 
       const nowTime = formatNowTime();
 
@@ -388,6 +469,7 @@ export function useHomelabSimulation() {
     systemLogs,
     toasts,
     isLive,
+    backendConnected,
     lastTickAt,
     pulseTick,
     setIsLive,

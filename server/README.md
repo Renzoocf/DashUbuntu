@@ -1,37 +1,35 @@
-# homelabr · Agente Backend con Gemini
+# homelabr · Servidor Unificado (Dashboard + API Real + Gemini)
 
-Este servicio ligero corre directamente en tu **Ubuntu Server (`homelabr`)** y le da acceso a Gemini mediante **Function Calling** para inspeccionar logs, leer/editar archivos y ejecutar comandos cuando tú se lo pidas desde el Dashboard.
+Este servidor sirve tanto la interfaz compilada (`dist/`) como la API real de métricas, servicios, archivos y agente Gemini en el **mismo puerto (`8080`)**, evitando problemas de CORS en iPhone y PC.
 
-## Instalación en Ubuntu 26.10
+## Instalación en Ubuntu (`rennzo@homelabr`)
 
 ```bash
+cd ~/DashUbuntu
+git pull
+npm install
+npm run build
+
 cd server
 npm install
 cp .env.example .env
-nano .env # Agrega tu GEMINI_API_KEY y verifica HOST=100.84.12.9
-npm start
+nano .env # Agrega tu GEMINI_API_KEY
 ```
 
-## Conectar con el Dashboard
+## Arrancar automáticamente al encender tu servidor (`systemd`)
 
-1. Abre la pestaña **Gemini** en el dashboard.
-2. Haz clic en el ícono de engranaje (`Configurar endpoint de backend`).
-3. Ingresa la URL de tu servidor en Tailscale: `http://100.84.12.9:4500`.
-4. ¡Listo! Si activas **Pedir confirmación**, el dashboard te mostrará cada comando antes de ejecutarlo. Si activas **Modo Autónomo**, lo ejecutará de inmediato.
-
-## Ejecutar como servicio `systemd` (siempre activo)
-
-Crea `/etc/systemd/system/homelabr-gemini.service`:
+Crea o actualiza `/etc/systemd/system/dashubuntu.service`:
 
 ```ini
 [Unit]
-Description=homelabr Gemini Control Agent
+Description=DashUbuntu Control Center & Gemini Agent
 After=network-online.target tailscaled.service
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=tu_usuario
-WorkingDirectory=/srv/homelabr/dashboard/server
+User=rennzo
+WorkingDirectory=/home/rennzo/DashUbuntu/server
 ExecStart=/usr/bin/node index.js
 Restart=always
 RestartSec=5
@@ -40,9 +38,12 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Luego habilítalo:
+Actívalo para que prenda siempre al encender tu Ubuntu:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now homelabr-gemini.service
+sudo systemctl enable --now dashubuntu.service
 ```
+
+Abre en tu navegador o iPhone 13 (con Tailscale encendido):
+`http://100.120.33.124:8080`

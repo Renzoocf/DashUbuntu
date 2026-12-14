@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -19,6 +19,7 @@ import type { FileCategory, HomelabFile, HomelabFolder } from '../data/mockData'
 interface FileExplorerProps {
   folders: HomelabFolder[];
   files: HomelabFile[];
+  backendConnected?: boolean;
   onPreviewFile: (file: HomelabFile) => void;
   onDownloadFile: (file: HomelabFile) => void;
   onSimulateUpload: (folderName: string) => void;
@@ -43,6 +44,7 @@ function getFileIcon(category: FileCategory) {
 export const FileExplorer: React.FC<FileExplorerProps> = ({
   folders,
   files,
+  backendConnected = false,
   onPreviewFile,
   onDownloadFile,
   onSimulateUpload,
@@ -56,6 +58,35 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     root: true,
     'videos-fiara-dir': true,
   });
+
+  // Real Ubuntu filesystem state when backendConnected === true
+  const [realDir, setRealDir] = useState<string>('');
+  const [realParentDir, setRealParentDir] = useState<string | null>(null);
+  const [realFolders, setRealFolders] = useState<HomelabFolder[]>([]);
+  const [realFiles, setRealFiles] = useState<HomelabFile[]>([]);
+
+  useEffect(() => {
+    if (!backendConnected) return;
+    const query = realDir ? `?dir=${encodeURIComponent(realDir)}` : '';
+    fetch(`/api/files${query}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setRealParentDir(data.parentDir || null);
+        setRealFolders(
+          (data.folders || []).map((f: { id: string; name: string; path: string }) => ({
+            id: f.id,
+            name: f.name,
+            parentId: data.currentDir,
+            path: f.path,
+            badges: ['DIR'],
+            accent: 'text-emerald-300',
+          }))
+        );
+        setRealFiles(data.files || []);
+      })
+      .catch(() => {});
+  }, [backendConnected, realDir]);
 
   // Count files inside a folder (including descendants)
   const getFolderFileCount = useMemo(() => {
@@ -96,13 +127,24 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   // Subfolders of current folder
   const childFolders = useMemo(() => {
+    if (backendConnected) {
+      const q = searchQuery.trim().toLowerCase();
+      return q
+        ? realFolders.filter((f) => f.name.toLowerCase().includes(q))
+        : realFolders;
+    }
     if (selectedTag || searchQuery.trim()) return [];
     return folders.filter((f) => f.parentId === selectedFolderId);
-  }, [folders, selectedFolderId, selectedTag, searchQuery]);
+  }, [backendConnected, realFolders, folders, selectedFolderId, selectedTag, searchQuery]);
 
   // Visible files
   const visibleFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    if (backendConnected) {
+      return q
+        ? realFiles.filter((f) => f.name.toLowerCase().includes(q))
+        : realFiles;
+    }
     if (q) {
       return files.filter(
         (f) =>
@@ -119,7 +161,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       return files;
     }
     return files.filter((f) => f.folderId === selectedFolderId);
-  }, [files, searchQuery, treeMode, selectedTag, selectedFolderId]);
+  }, [backendConnected, realFiles, files, searchQuery, treeMode, selectedTag, selectedFolderId]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -358,11 +400,15 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                       key={folder.id}
                       type="button"
                       onClick={() => {
-                        setSelectedFolderId(folder.id);
-                        setExpandedIds((prev) => ({
-                          ...prev,
-                          [folder.id]: true,
-                        }));
+                        if (backendConnected) {
+                          setRealDir(folder.path);
+                        } else {
+                          setSelectedFolderId(folder.id);
+                          setExpandedIds((prev) => ({
+                            ...prev,
+                            [folder.id]: true,
+                          }));
+                        }
                       }}
                       className="group text-left rounded-2xl border border-white/[0.07] bg-zinc-950/70 p-3.5 hover:border-white/20 hover:bg-zinc-900/70 active:scale-[0.98] transition"
                     >
@@ -409,12 +455,16 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Archivos ({visibleFiles.length})
               </h3>
-              {selectedFolderId !== 'root' && !searchQuery && !selectedTag && (
+              {(backendConnected ? realParentDir : selectedFolderId !== 'root' && !searchQuery && !selectedTag) && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setSelectedFolderId(currentFolder.parentId || 'root')
-                  }
+                  onClick={() => {
+                    if (backendConnected && realParentDir) {
+                      setRealDir(realParentDir);
+                    } else {
+                      setSelectedFolderId(currentFolder.parentId || 'root');
+                    }
+                  }}
                   className="text-xs text-sky-400 hover:underline"
                 >
                   Subir un nivel

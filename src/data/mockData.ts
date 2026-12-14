@@ -151,8 +151,8 @@ export const INITIAL_SERVER_INFO: ServerInfo = {
   os: 'Ubuntu 26.10',
   kernel: '6.14.0-18-generic',
   status: 'Online',
-  tailscaleIp: '100.84.12.9',
-  localIp: '192.168.1.44',
+  tailscaleIp: '100.120.33.124',
+  localIp: '192.168.1.178',
   uptimeSeconds: 14 * 86400 + 6 * 3600 + 32 * 60, // 14d 6h 32m
   architecture: 'x86_64',
 };
