@@ -138,12 +138,22 @@ export function App() {
     pushToast('IP copiada', `${ip} copiada al portapapeles`, 'info');
   };
 
+  const triggerDownload = (url: string, filename: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleDownloadEpisode = (episode: GeneratedEpisode) => {
     if (backendConnected && episode.videoUrl) {
-      window.open(
+      triggerDownload(
         `/api/videosfiara/download/${encodeURIComponent(episode.filename)}`,
-        '_blank'
+        episode.filename
       );
+      pushToast(`Descargando ${episode.filename}`, `${episode.sizeMb} MB`, 'success');
       return;
     }
     pushToast(
@@ -515,10 +525,11 @@ export function App() {
               }}
               onDownloadFile={(file) => {
                 if (backendConnected) {
-                  window.open(
+                  triggerDownload(
                     `/api/files/download?path=${encodeURIComponent(file.path)}`,
-                    '_blank'
+                    file.name
                   );
+                  pushToast(`Descargando ${file.name}`, file.sizeLabel, 'success');
                 } else {
                   pushToast(
                     `Descargando ${file.name}`,
@@ -602,13 +613,21 @@ export function App() {
       <FilePreviewModal
         file={previewFile}
         onClose={() => setPreviewFile(null)}
-        onDownload={(file) =>
-          pushToast(
-            `Descargando ${file.name}`,
-            `${file.sizeLabel} · transferencia simulada`,
-            'success'
-          )
-        }
+        onDownload={(file) => {
+          if (backendConnected) {
+            triggerDownload(
+              `/api/files/download?path=${encodeURIComponent(file.path)}`,
+              file.name
+            );
+            pushToast(`Descargando ${file.name}`, file.sizeLabel, 'success');
+          } else {
+            pushToast(
+              `Descargando ${file.name}`,
+              `${file.sizeLabel} · transferencia simulada`,
+              'success'
+            );
+          }
+        }}
       />
 
       <ServiceLogsModal
