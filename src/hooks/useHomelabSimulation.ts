@@ -107,10 +107,11 @@ export function useHomelabSimulation() {
 
     const fetchRealData = async () => {
       try {
-        const [metricsRes, servicesRes, logsRes] = await Promise.all([
+        const [metricsRes, servicesRes, logsRes, fiaraRes] = await Promise.all([
           fetch('/api/metrics'),
           fetch('/api/services'),
           fetch('/api/logs'),
+          fetch('/api/videosfiara'),
         ]);
         const nowTime = formatNowTime();
         setLastTickAt(nowTime);
@@ -139,6 +140,12 @@ export function useHomelabSimulation() {
         if (logsRes.ok) {
           const l = await logsRes.json();
           if (Array.isArray(l.logs) && l.logs.length > 0) setSystemLogs(l.logs);
+        }
+        if (fiaraRes.ok) {
+          const f = await fiaraRes.json();
+          if (f.renderJob) setRenderJob(f.renderJob);
+          if (Array.isArray(f.renderLogs)) setRenderLogs(f.renderLogs);
+          if (Array.isArray(f.episodes)) setEpisodes(f.episodes);
         }
       } catch {
         // Ignore transient poll errors
@@ -410,6 +417,30 @@ export function useHomelabSimulation() {
 
   const handleStartBatch = useCallback(
     (count: 1 | 3 | 5 | 10) => {
+      if (backendConnected) {
+        fetch('/api/videosfiara/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ count }),
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.ok) {
+              pushToast(
+                `Lote de ${count} iniciado`,
+                `Ejecutando ${data.script} en /home/rennzo/VideosFiara`,
+                'success'
+              );
+            } else {
+              pushToast('Error al iniciar lote', data.error || 'No se pudo iniciar', 'error');
+            }
+          })
+          .catch(() => {
+            pushToast('Error de red', 'No se pudo contactar /api/videosfiara/batch', 'error');
+          });
+        return;
+      }
+
       const nowTime = formatNowTime();
       const nextNum = 28 + episodes.length - 3 + 1;
       const episodeName = `ep${nextNum}.mp4`;
@@ -439,10 +470,17 @@ export function useHomelabSimulation() {
         'success'
       );
     },
-    [episodes.length, appendSystemLog, pushToast]
+    [episodes.length, backendConnected, appendSystemLog, pushToast]
   );
 
   const toggleRenderPause = useCallback(() => {
+    if (backendConnected) {
+      fetch('/api/videosfiara/stop', { method: 'POST' })
+        .then(() => pushToast('Proceso detenido', 'Se envió SIGTERM a VideosFiara', 'warning'))
+        .catch(() => {});
+      return;
+    }
+
     setRenderJob((prev) => {
       const nextState = !prev.isRendering;
       const nowTime = formatNowTime();
@@ -457,7 +495,7 @@ export function useHomelabSimulation() {
       );
       return { ...prev, isRendering: nextState };
     });
-  }, [pushToast]);
+  }, [backendConnected, pushToast]);
 
   return {
     serverInfo,

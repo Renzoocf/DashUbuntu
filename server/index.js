@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { exec } from 'node:child_process';
+import { exec, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,6 +22,9 @@ const PORT = Number(process.env.PORT || 8080);
 const AUTH_TOKEN = process.env.HOMELAB_AUTH_TOKEN || '';
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const FILES_ROOT = path.resolve(process.env.FILES_ROOT || os.homedir());
+const VIDEOS_FIARA_DIR = path.resolve(
+  process.env.VIDEOS_FIARA_DIR || path.join(os.homedir(), 'VideosFiara')
+);
 
 const ai = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
@@ -436,6 +439,207 @@ app.get('/api/files/preview', async (req, res) => {
 app.get('/api/files/download', (req, res) => {
   const filePath = resolveSafePath(String(req.query.path || ''));
   res.download(filePath);
+});
+
+// 4b. Real VideosFiara (Remotion + Python .venv in /home/rennzo/VideosFiara)
+let activeRenderProc = null;
+const videosFiaraState = {
+  isRendering: false,
+  episode: 'Listo para renderizar',
+  title: 'Fábrica 3D · Remotion + SwANGLE',
+  currentFrame: 0,
+  totalFrames: 100,
+  etaMinutes: 0,
+  fps: 0,
+  batchTarget: 1,
+  batchCompleted: 0,
+  logs: ['[VideosFiara] Conectado a /home/rennzo/VideosFiara/out'],
+};
+
+function pushFiaraLog(line) {
+  const clean = line.trim();
+  if (!clean) return;
+  videosFiaraState.logs.push(clean);
+  if (videosFiaraState.logs.length > 60) {
+    videosFiaraState.logs = videosFiaraState.logs.slice(-60);
+  }
+
+  const epMatch = clean.match(/\[(ep\d+)\]/i) || clean.match(/(ep\d+\.mp4)/i);
+  if (epMatch) {
+    const epName = epMatch[1].endsWith('.mp4') ? epMatch[1] : `${epMatch[1]}.mp4`;
+    videosFiaraState.episode = epName;
+  }
+
+  const frameMatch = clean.match(/(\d+)\s*\/\s*(\d+)/);
+  if (frameMatch && !clean.includes('episodios')) {
+    videosFiaraState.currentFrame = Number(frameMatch[1]);
+    videosFiaraState.totalFrames = Number(frameMatch[2]);
+  }
+
+  if (clean.includes('Completado con éxito')) {
+    videosFiaraState.batchCompleted += 1;
+    videosFiaraState.currentFrame = videosFiaraState.totalFrames;
+  }
+}
+
+async function listRealEpisodes() {
+  const outDir = path.join(VIDEOS_FIARA_DIR, 'out');
+  const dataDir = path.join(VIDEOS_FIARA_DIR, 'src', 'data');
+  try {
+    const entries = await fs.readdir(outDir, { withFileTypes: true });
+    const mp4s = entries.filter(
+      (e) => e.isFile() && e.name.toLowerCase().endsWith('.mp4')
+    );
+
+    const list = await Promise.all(
+      mp4s.map(async (e) => {
+        const fullPath = path.join(outDir, e.name);
+        const stat = await fs.stat(fullPath);
+        const baseName = e.name.replace(/\.mp4$/i, '');
+        let title = `Episodio ${baseName}`;
+        let caption = `Generado en ${outDir}/${e.name}`;
+
+        try {
+          const jsonRaw = await fs.readFile(
+            path.join(dataDir, `${baseName}.json`),
+            'utf8'
+          );
+          const parsed = JSON.parse(jsonRaw);
+          title = parsed.titulo || parsed.title || title;
+          caption = parsed.caption || parsed.descripcion || caption;
+        } catch {
+          // no json metadata
+        }
+
+        return {
+          id: baseName,
+          filename: e.name,
+          title,
+          sizeMb: Number((stat.size / 1024 ** 2).toFixed(1)),
+          duration: 'MP4',
+          resolution: '1080×1920',
+          createdAt: stat.mtime.toLocaleString('es-ES', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          caption,
+          hashtags: ['#videosfiara', '#remotion', '#homelabr'],
+          accentColor: 'from-emerald-500/20 via-zinc-900 to-zinc-950',
+          scenePreview: 'Video real en /home/rennzo/VideosFiara/out',
+          videoUrl: `/api/videosfiara/video/${encodeURIComponent(e.name)}`,
+          mtimeMs: stat.mtimeMs,
+        };
+      })
+    );
+
+    return list.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  } catch {
+    return [];
+  }
+}
+
+app.get('/api/videosfiara', async (_req, res) => {
+  const episodes = await listRealEpisodes();
+  res.json({
+    renderJob: {
+      episode: videosFiaraState.episode,
+      title: videosFiaraState.title,
+      currentFrame: videosFiaraState.currentFrame,
+      totalFrames: videosFiaraState.totalFrames,
+      etaMinutes: videosFiaraState.etaMinutes,
+      fps: videosFiaraState.fps,
+      isRendering: videosFiaraState.isRendering,
+      batchTarget: videosFiaraState.batchTarget,
+      batchCompleted: videosFiaraState.batchCompleted,
+    },
+    renderLogs: videosFiaraState.logs,
+    episodes,
+  });
+});
+
+app.post('/api/videosfiara/batch', checkAuth, async (req, res) => {
+  if (activeRenderProc) {
+    return res.status(409).json({ error: 'Ya hay un lote renderizándose' });
+  }
+  const count = Number(req.body?.count || 1);
+
+  try {
+    // Auto-detect main python batch script in VIDEOS_FIARA_DIR
+    const files = await fs.readdir(VIDEOS_FIARA_DIR);
+    const candidates = [
+      'fabrica_nocturna.py',
+      'fabrica.py',
+      'generar.py',
+      'main.py',
+      'run.py',
+    ];
+    const script =
+      process.env.VIDEOS_FIARA_SCRIPT ||
+      candidates.find((c) => files.includes(c)) ||
+      files.find((f) => f.endsWith('.py'));
+
+    if (!script) {
+      return res.status(404).json({
+        error: `No se encontró script .py en ${VIDEOS_FIARA_DIR}`,
+      });
+    }
+
+    const pythonBin = path.join(VIDEOS_FIARA_DIR, '.venv', 'bin', 'python');
+    videosFiaraState.isRendering = true;
+    videosFiaraState.batchTarget = count;
+    videosFiaraState.batchCompleted = 0;
+    videosFiaraState.currentFrame = 0;
+    videosFiaraState.totalFrames = 100;
+    pushFiaraLog(`[batch] Ejecutando ${script} para ${count} episodio(s)...`);
+
+    const proc = spawn(pythonBin, [script, String(count)], {
+      cwd: VIDEOS_FIARA_DIR,
+      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+    });
+    activeRenderProc = proc;
+
+    proc.stdout.on('data', (chunk) => {
+      String(chunk).split('\n').forEach(pushFiaraLog);
+    });
+    proc.stderr.on('data', (chunk) => {
+      String(chunk).split('\n').forEach(pushFiaraLog);
+    });
+    proc.on('close', (code) => {
+      activeRenderProc = null;
+      videosFiaraState.isRendering = false;
+      pushFiaraLog(`[batch] Proceso finalizado (código ${code})`);
+    });
+
+    res.json({ ok: true, script, count });
+  } catch (err) {
+    videosFiaraState.isRendering = false;
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/videosfiara/stop', checkAuth, (_req, res) => {
+  if (activeRenderProc) {
+    activeRenderProc.kill('SIGTERM');
+    activeRenderProc = null;
+    videosFiaraState.isRendering = false;
+    pushFiaraLog('[batch] Render detenido por el usuario');
+    return res.json({ ok: true });
+  }
+  res.json({ ok: true, message: 'No había proceso activo' });
+});
+
+app.get('/api/videosfiara/video/:filename', (req, res) => {
+  const safeName = path.basename(req.params.filename);
+  const fullPath = path.join(VIDEOS_FIARA_DIR, 'out', safeName);
+  res.sendFile(fullPath);
+});
+
+app.get('/api/videosfiara/download/:filename', (req, res) => {
+  const safeName = path.basename(req.params.filename);
+  const fullPath = path.join(VIDEOS_FIARA_DIR, 'out', safeName);
+  res.download(fullPath);
 });
 
 // 5. Gemini Agent (Function Calling)

@@ -71,50 +71,62 @@ export const EpisodePreviewModal: React.FC<EpisodePreviewModalProps> = ({
           </button>
         </div>
 
-        {/* Simulated 9:16 Vertical Video Preview */}
-        <div
-          className={`relative mx-auto aspect-[9/14] max-h-[340px] w-full max-w-[230px] overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${episode.accentColor} flex flex-col justify-between p-4`}
-        >
-          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-200/90">
-            <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
-              3D RENDER · 30FPS
-            </span>
-            <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
-              {episode.duration}
-            </span>
+        {/* Real MP4 Video Player or Simulated 9:16 Preview */}
+        {episode.videoUrl ? (
+          <div className="mx-auto aspect-[9/16] max-h-[380px] w-full max-w-[230px] overflow-hidden rounded-2xl border border-white/15 bg-black">
+            <video
+              src={episode.videoUrl}
+              controls
+              playsInline
+              autoPlay
+              className="h-full w-full object-contain"
+            />
           </div>
-
-          <div className="my-auto text-center space-y-2">
-            <button
-              type="button"
-              onClick={() => setIsPlaying((p) => !p)}
-              className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur hover:scale-105 active:scale-95 transition"
-              aria-label={isPlaying ? 'Pausar vista previa' : 'Reproducir vista previa'}
-            >
-              {isPlaying ? (
-                <Pause className="h-5 w-5" />
-              ) : (
-                <Play className="h-5 w-5 ml-0.5" />
-              )}
-            </button>
-            <p className="text-[11px] font-medium text-zinc-200 px-2">
-              {episode.scenePreview}
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
-              <div
-                className={`h-full rounded-full bg-emerald-400 ${
-                  isPlaying ? 'w-2/3 animate-pulse' : 'w-1/2'
-                }`}
-              />
+        ) : (
+          <div
+            className={`relative mx-auto aspect-[9/14] max-h-[340px] w-full max-w-[230px] overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${episode.accentColor} flex flex-col justify-between p-4`}
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-200/90">
+              <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
+                3D RENDER · 30FPS
+              </span>
+              <span className="rounded bg-black/50 px-1.5 py-0.5 backdrop-blur">
+                {episode.duration}
+              </span>
             </div>
-            <p className="text-[10px] text-zinc-300 truncate">
-              {episode.title}
-            </p>
+
+            <div className="my-auto text-center space-y-2">
+              <button
+                type="button"
+                onClick={() => setIsPlaying((p) => !p)}
+                className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur hover:scale-105 active:scale-95 transition"
+                aria-label={isPlaying ? 'Pausar vista previa' : 'Reproducir vista previa'}
+              >
+                {isPlaying ? (
+                  <Pause className="h-5 w-5" />
+                ) : (
+                  <Play className="h-5 w-5 ml-0.5" />
+                )}
+              </button>
+              <p className="text-[11px] font-medium text-zinc-200 px-2">
+                {episode.scenePreview}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-white/20">
+                <div
+                  className={`h-full rounded-full bg-emerald-400 ${
+                    isPlaying ? 'w-2/3 animate-pulse' : 'w-1/2'
+                  }`}
+                />
+              </div>
+              <p className="text-[10px] text-zinc-300 truncate">
+                {episode.title}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Caption & Hashtags */}
         <div className="rounded-xl border border-white/[0.08] bg-zinc-950 p-3 space-y-2">

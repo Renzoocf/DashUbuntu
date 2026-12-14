@@ -92,6 +92,7 @@ export interface GeneratedEpisode {
   hashtags: string[];
   accentColor: string;
   scenePreview: string;
+  videoUrl?: string;
 }
 
 export interface SystemLogEntry {

@@ -139,6 +139,13 @@ export function App() {
   };
 
   const handleDownloadEpisode = (episode: GeneratedEpisode) => {
+    if (backendConnected && episode.videoUrl) {
+      window.open(
+        `/api/videosfiara/download/${encodeURIComponent(episode.filename)}`,
+        '_blank'
+      );
+      return;
+    }
     pushToast(
       `Descargando ${episode.filename}`,
       `Archivo MP4 (${episode.sizeMb} MB) · transferencia simulada`,
