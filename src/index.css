@@ -1,0 +1,269 @@
+@import "tailwindcss";
+
+@layer base {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg-app: #09090b;
+    --bg-card: #111114;
+    --bg-panel: #0c0c0f;
+    --bg-inset: #16161a;
+    --bg-terminal: #0a0a0d;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --text-primary: #f4f4f5;
+    --text-secondary: #d4d4d8;
+    --text-muted: #71717a;
+    --btn-solid-bg: #f4f4f5;
+    --btn-solid-text: #09090b;
+    --accent-soft: #6ee7b7;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg-app: #f5f5f7;
+    --bg-card: #ffffff;
+    --bg-panel: #fafafa;
+    --bg-inset: #f0f0f3;
+    --bg-terminal: #f4f4f6;
+    --border-subtle: rgba(24, 24, 27, 0.09);
+    --text-primary: #18181b;
+    --text-secondary: #3f3f46;
+    --text-muted: #71717a;
+    --btn-solid-bg: #18181b;
+    --btn-solid-text: #ffffff;
+    --accent-soft: #10b981;
+  }
+
+  [data-theme="claude"] {
+    color-scheme: dark;
+    --bg-app: #191715;
+    --bg-card: #23201d;
+    --bg-panel: #1e1b18;
+    --bg-inset: #2c2824;
+    --bg-terminal: #161412;
+    --border-subtle: rgba(245, 238, 228, 0.09);
+    --text-primary: #f3ede4;
+    --text-secondary: #d6cdc0;
+    --text-muted: #9c9184;
+    --btn-solid-bg: #d97757;
+    --btn-solid-text: #191715;
+    --accent-soft: #d97757;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    font-family:
+      Inter,
+      -apple-system,
+      BlinkMacSystemFont,
+      'SF Pro Text',
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family:
+      'JetBrains Mono',
+      'SF Mono',
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      monospace;
+  }
+}
+
+/* Theme overrides for Light & Claude palettes */
+[data-theme="light"] .bg-\[\#09090b\],
+[data-theme="light"] .bg-\[\#09090b\]\/85,
+[data-theme="light"] .bg-\[\#09090b\]\/90 {
+  background-color: rgba(245, 245, 247, 0.92) !important;
+}
+[data-theme="light"] .bg-\[\#111114\],
+[data-theme="light"] .bg-\[\#141418\]\/95 {
+  background-color: var(--bg-card) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+[data-theme="light"] .bg-\[\#0c0c0f\],
+[data-theme="light"] .bg-\[\#0a0a0d\],
+[data-theme="light"] .bg-\[\#0d0d10\],
+[data-theme="light"] .bg-\[\#09090c\] {
+  background-color: var(--bg-panel) !important;
+}
+[data-theme="light"] .bg-zinc-950,
+[data-theme="light"] .bg-zinc-950\/70,
+[data-theme="light"] .bg-zinc-950\/60,
+[data-theme="light"] .bg-zinc-950\/90,
+[data-theme="light"] .bg-black\/60,
+[data-theme="light"] .bg-black\/70 {
+  background-color: var(--bg-inset) !important;
+}
+[data-theme="light"] .bg-zinc-900,
+[data-theme="light"] .bg-zinc-900\/90,
+[data-theme="light"] .bg-zinc-900\/80,
+[data-theme="light"] .bg-zinc-900\/70,
+[data-theme="light"] .bg-zinc-900\/60,
+[data-theme="light"] .bg-zinc-900\/50,
+[data-theme="light"] .bg-zinc-800,
+[data-theme="light"] .bg-zinc-800\/90,
+[data-theme="light"] .bg-zinc-800\/80 {
+  background-color: #e9e9ee !important;
+}
+[data-theme="light"] .bg-zinc-100,
+[data-theme="light"] .bg-zinc-200 {
+  background-color: var(--btn-solid-bg) !important;
+  color: var(--btn-solid-text) !important;
+}
+[data-theme="light"] .text-zinc-100,
+[data-theme="light"] .text-zinc-200 {
+  color: var(--text-primary) !important;
+}
+[data-theme="light"] .text-zinc-300,
+[data-theme="light"] .text-zinc-400 {
+  color: var(--text-secondary) !important;
+}
+[data-theme="light"] .text-zinc-500,
+[data-theme="light"] .text-zinc-600 {
+  color: var(--text-muted) !important;
+}
+[data-theme="light"] .text-emerald-300\/90,
+[data-theme="light"] .text-emerald-300\/85,
+[data-theme="light"] .text-emerald-300\/80,
+[data-theme="light"] .text-emerald-300\/75,
+[data-theme="light"] .text-emerald-200\/90 {
+  color: #059669 !important;
+}
+[data-theme="light"] .text-sky-300\/85,
+[data-theme="light"] .text-sky-300\/80,
+[data-theme="light"] .text-sky-300\/75 {
+  color: #0284c7 !important;
+}
+[data-theme="light"] .text-violet-300\/85,
+[data-theme="light"] .text-violet-300\/80 {
+  color: #7c3aed !important;
+}
+[data-theme="light"] .text-amber-300\/90,
+[data-theme="light"] .text-amber-300\/80 {
+  color: #b45309 !important;
+}
+[data-theme="light"] .text-rose-300\/90,
+[data-theme="light"] .text-rose-200\/90 {
+  color: #e11d48 !important;
+}
+[data-theme="light"] [class*="border-white"] {
+  border-color: var(--border-subtle) !important;
+}
+
+/* Claude / Claude Code Warm Terracotta & Espresso Theme */
+[data-theme="claude"] .bg-\[\#09090b\],
+[data-theme="claude"] .bg-\[\#09090b\]\/85,
+[data-theme="claude"] .bg-\[\#09090b\]\/90 {
+  background-color: rgba(25, 23, 21, 0.92) !important;
+}
+[data-theme="claude"] .bg-\[\#111114\],
+[data-theme="claude"] .bg-\[\#141418\]\/95 {
+  background-color: var(--bg-card) !important;
+}
+[data-theme="claude"] .bg-\[\#0c0c0f\],
+[data-theme="claude"] .bg-\[\#0a0a0d\],
+[data-theme="claude"] .bg-\[\#0d0d10\],
+[data-theme="claude"] .bg-\[\#09090c\] {
+  background-color: var(--bg-panel) !important;
+}
+[data-theme="claude"] .bg-zinc-950,
+[data-theme="claude"] .bg-zinc-950\/70,
+[data-theme="claude"] .bg-zinc-950\/60,
+[data-theme="claude"] .bg-zinc-950\/90,
+[data-theme="claude"] .bg-black\/60,
+[data-theme="claude"] .bg-black\/70 {
+  background-color: var(--bg-terminal) !important;
+}
+[data-theme="claude"] .bg-zinc-900,
+[data-theme="claude"] .bg-zinc-900\/90,
+[data-theme="claude"] .bg-zinc-900\/80,
+[data-theme="claude"] .bg-zinc-900\/70,
+[data-theme="claude"] .bg-zinc-900\/60,
+[data-theme="claude"] .bg-zinc-900\/50,
+[data-theme="claude"] .bg-zinc-800,
+[data-theme="claude"] .bg-zinc-800\/90,
+[data-theme="claude"] .bg-zinc-800\/80 {
+  background-color: var(--bg-inset) !important;
+}
+[data-theme="claude"] .bg-zinc-100,
+[data-theme="claude"] .bg-zinc-200 {
+  background-color: var(--btn-solid-bg) !important;
+  color: #191715 !important;
+}
+[data-theme="claude"] .text-zinc-100,
+[data-theme="claude"] .text-zinc-200 {
+  color: var(--text-primary) !important;
+}
+[data-theme="claude"] .text-zinc-300,
+[data-theme="claude"] .text-zinc-400 {
+  color: var(--text-secondary) !important;
+}
+[data-theme="claude"] .text-zinc-500,
+[data-theme="claude"] .text-zinc-600 {
+  color: var(--text-muted) !important;
+}
+[data-theme="claude"] .text-emerald-300\/90,
+[data-theme="claude"] .text-emerald-300\/85,
+[data-theme="claude"] .text-emerald-300\/80,
+[data-theme="claude"] .text-emerald-300\/75 {
+  color: #e08b6d !important;
+}
+[data-theme="claude"] .bg-emerald-400\/75,
+[data-theme="claude"] .bg-emerald-300\/90,
+[data-theme="claude"] .bg-emerald-300\/80 {
+  background-color: #d97757 !important;
+}
+[data-theme="claude"] .bg-emerald-400\/10 {
+  background-color: rgba(217, 119, 87, 0.14) !important;
+}
+[data-theme="claude"] .border-emerald-400\/20 {
+  border-color: rgba(217, 119, 87, 0.28) !important;
+}
+[data-theme="claude"] [class*="border-white"] {
+  border-color: var(--border-subtle) !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbar for terminal & logs */
+.terminal-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.terminal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.terminal-scroll::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
+  border-radius: 9999px;
+}
+
+.terminal-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.36);
+}
+
+/* iOS Safe Area helpers */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
