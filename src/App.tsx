@@ -98,11 +98,7 @@ export function App() {
     episodes,
     systemLogs,
     toasts,
-    isLive,
     backendConnected,
-    lastTickAt,
-    pulseTick,
-    setIsLive,
     pushToast,
     dismissToast,
     handleServiceAction,
@@ -130,13 +126,6 @@ export function App() {
   const [chatMessages, setChatMessages] = useState<GeminiChatMessage[]>(
     INITIAL_CHAT_MESSAGES
   );
-
-  const handleCopyIp = (ip: string) => {
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(ip).catch(() => {});
-    }
-    pushToast('IP copiada', `${ip} copiada al portapapeles`, 'info');
-  };
 
   const triggerDownload = (url: string, filename: string) => {
     const link = document.createElement('a');
@@ -369,9 +358,6 @@ export function App() {
     <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
       <StatusHeader
         serverInfo={serverInfo}
-        isLive={isLive}
-        lastTickAt={lastTickAt}
-        pulseTick={pulseTick}
         theme={theme}
         isLogsActive={activeTab === 'logs'}
         onOpenLogs={() => {
@@ -379,8 +365,6 @@ export function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onChangeTheme={setTheme}
-        onToggleLive={() => setIsLive((v) => !v)}
-        onCopyIp={handleCopyIp}
       />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1">
